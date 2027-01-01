@@ -1,110 +1,181 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Abdullah City Racing 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abdullah City Racing</title>
 <style>
-body{margin:0;background:#111;color:white;font-family:Arial;text-align:center}
-h2{color:#ffd43b;margin:10px}
-#game{height:70vh;width:100%;display:block}
-.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px}
-button{padding:15px 20px;border:0;border-radius:12px;background:#263d60;color:white;font-weight:bold;font-size:17px;touch-action:none}
-#nitro{background:#e64a19}
+body{margin:0;background:#111;color:white;font-family:Arial;overflow:hidden}
+#game{width:100vw;height:100vh}
+#info{position:absolute;top:12px;left:12px;font-size:18px}
+#controls{position:absolute;bottom:20px;width:100%;display:flex;justify-content:center;gap:12px}
+button{background:#222;color:white;border:2px solid white;border-radius:12px;padding:17px;font-size:17px;font-weight:bold}
 </style>
 </head>
 <body>
-<h2>🏁 ABDULLAH CITY RACING 3D</h2>
-<div id="speed">SPEED: 0 KM/H</div>
 <div id="game"></div>
-<div class="controls">
-<button id="left">⬅ LEFT</button>
-<button id="gas">⬆ GAS</button>
-<button id="right">RIGHT ➡</button>
+<div id="info">🏁 Abdullah City Racing<br>Coins: <span id="coins">0</span></div>
+<div id="controls">
+<button id="left">LEFT</button>
+<button id="gas">GAS</button>
+<button id="right">RIGHT</button>
 <button id="brake">BRAKE</button>
-<button id="nitro">🔥 NITRO</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
+if(!window.THREE){
+ document.body.innerHTML="3D library load nahi hui. Internet check karke refresh karein.";
+}else{
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x8cc8ef);
-scene.fog=new THREE.Fog(0x8cc8ef,35,180);
-const camera=new THREE.PerspectiveCamera(65,innerWidth/(innerHeight*.70),.1,300);
-camera.position.set(0,5,10);
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,45,150);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+camera.position.set(0,8,13);
 camera.lookAt(0,0,-15);
+
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth,innerHeight*.70);
+renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.getElementById("game").appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x52604b,2));
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x555555,2));
 const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.position.set(-5,10,5);scene.add(sun);
-function box(x,y,z,sx,sy,sz,color){
-const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshStandardMaterial({color}));
-m.position.set(x,y,z);scene.add(m);return m;
+sun.position.set(10,20,10);scene.add(sun);
+
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(500,500),
+ new THREE.MeshStandardMaterial({color:0x39813b})
+);
+ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
+
+function box(w,h,d,color){
+ return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+ new THREE.MeshStandardMaterial({color}));
 }
-box(0,-.3,-80,16,.5,180,0x333840);
-for(let x of [-5,5])box(x,.01,-80,.12,.04,180,0xffffff);
-let stripes=[];
-for(let z=-5;z>-180;z-=12)stripes.push(box(0,.02,z,.18,.04,5,0xffffff));
-let buildings=[];
-for(let z=-10;z>-190;z-=15){
-for(let side of [-1,1]){
-let h=8+Math.random()*18;
-let b=box(side*(12+Math.random()*3),h/2,z,5,h,6,0x42546a);
-buildings.push({mesh:b,z});
+const road=[],barriers=[],lines=[];
+for(let i=0;i<24;i++){
+ let r=box(13,.25,5,0x333333);scene.add(r);road.push(r);
+ for(let side of [-1,1]){
+  let b=box(.45,1.1,5,0xaaaaaa);scene.add(b);barriers.push({mesh:b,segment:i,side});
+ }
+ let l=box(.18,.04,2,0xffffff);scene.add(l);lines.push(l);
 }
+
+function makeCar(color){
+ let g=new THREE.Group();
+ let body=box(2,0.8,3.8,color);body.position.y=.8;g.add(body);
+ let top=box(1.5,.75,1.8,0x222222);top.position.set(0,1.5,-.2);g.add(top);
+ for(let x of [-1,1])for(let z of [-1.2,1.2]){
+  let w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.25,16),
+  new THREE.MeshStandardMaterial({color:0x111111}));
+  w.rotation.z=Math.PI/2;w.position.set(x, .45,z);g.add(w);
+ }
+ return g;
 }
-let car=new THREE.Group();
-const red=new THREE.MeshStandardMaterial({color:0xd51022,metalness:.5,roughness:.3});
-const black=new THREE.MeshStandardMaterial({color:0x111111});
-const glass=new THREE.MeshStandardMaterial({color:0x6fc7ed,metalness:.4});
-function part(g,x,y,z,sx,sy,sz,mat){
-let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
-o.position.set(x,y,z);g.add(o);return o;
+const player=makeCar(0xff2222);scene.add(player);
+player.position.z=5;
+
+function makeTruck(){
+ let g=new THREE.Group();
+ let base=box(2.7,1.4,4,0x2266cc);base.position.y=.9;g.add(base);
+ let cab=box(2.5,1.8,1.5,0xffcc22);cab.position.set(0,1.1,-1.4);g.add(cab);
+ return g;
 }
-part(car,0,.65,0,1.8,.55,3.5,red);
-part(car,0,1.1,-.3,1.35,.6,1.65,red);
-part(car,0,1.18,-.35,1.2,.43,1.35,glass);
-for(let x of [-.95,.95])for(let z of [-1.1,1.1]){
-let w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,20),black);
-w.rotation.z=Math.PI/2;w.position.set(x,.4,z);car.add(w);
+let traffic=[];
+let coins=[];
+let lane=0,score=0,speed=0,distance=0;
+let gas=false,brake=false;
+const lanes=[-3.3,0,3.3];
+function center(z){return Math.sin((z+distance)*.012)*3.2;}
+
+function spawnTruck(){
+ let laneNo=Math.floor(Math.random()*3)-1;
+ let t=makeTruck();scene.add(t);
+ traffic.push({mesh:t,lane:laneNo,z:-100-Math.random()*35});
 }
-car.position.set(0,0,5);scene.add(car);
-let keys={};let speed=0,offset=0;
-function bind(id,k){
-let b=document.getElementById(id);
-b.onpointerdown=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)};
-["pointerup","pointercancel","lostpointercapture"].forEach(v=>b.addEventListener(v,()=>keys[k]=false));
+function spawnCoin(){
+ let laneNo=Math.floor(Math.random()*3)-1;
+ let c=new THREE.Mesh(new THREE.TorusGeometry(.65,.18,10,20),
+ new THREE.MeshStandardMaterial({color:0xffd700,metalness:.6}));
+ c.position.y=1.5;scene.add(c);
+ coins.push({mesh:c,lane:laneNo,z:-100-Math.random()*35});
 }
-bind("left","left");bind("right","right");bind("gas","gas");bind("brake","brake");bind("nitro","nitro");
-addEventListener("keydown",e=>{keys[e.key]=true});
-addEventListener("keyup",e=>{keys[e.key]=false});
-let last=performance.now();
-function animate(now){
-requestAnimationFrame(animate);
-let dt=Math.min((now-last)/16.67,2);last=now;
-if(keys.gas||keys.ArrowUp)speed=Math.min(speed+.07*dt,2.5);
-else speed=Math.max(speed-.015*dt,0);
-if(keys.brake||keys.ArrowDown)speed=Math.max(speed-.12*dt,0);
-let boost=keys.nitro?1.7:1;
-if(keys.left||keys.ArrowLeft)offset-=.09*dt;
-if(keys.right||keys.ArrowRight)offset+=.09*dt;
-offset=Math.max(-5,Math.min(5,offset));
-car.position.x=offset;
-stripes.forEach(s=>{s.position.z+=speed*boost*dt*2;if(s.position.z>10)s.position.z=-180});
-buildings.forEach(b=>{b.mesh.position.z+=speed*boost*dt*2;if(b.mesh.position.z>15)b.mesh.position.z=-190});
-camera.position.x=offset*.35;
-camera.lookAt(offset*.35,0,-15);
-document.getElementById("speed").textContent="SPEED: "+Math.round(speed*60*boost)+" KM/H";
-renderer.render(scene,camera);
+for(let i=0;i<5;i++){spawnTruck();spawnCoin();}
+
+function update(){
+ requestAnimationFrame(update);
+ const dt=Math.min(clock.getDelta(),.05);
+ if(gas)speed=Math.min(speed+dt*15,32);
+ else speed=Math.max(speed-dt*8,0);
+ if(brake)speed=Math.max(speed-dt*30,0);
+ distance+=speed*dt;
+
+ for(let i=0;i<24;i++){
+  let z=10-i*5;
+  let x=center(z);
+  road[i].position.set(x,-.15,z);
+  road[i].rotation.y=Math.atan((center(z+1)-center(z-1))/2);
+  lines[i].position.set(x,-.005,z);
+  for(let b of barriers)if(b.segment===i){
+   b.mesh.position.set(x+b.side*6.8,.45,z);
+  }
+ }
+ let px=center(5)+lanes[lane];
+ player.position.x=px;
+ camera.position.x+=(center(10)-camera.position.x)*.06;
+ camera.lookAt(center(-10),0,-18);
+
+ for(let t of traffic){
+  t.z+=speed*dt;
+  t.mesh.position.set(center(t.z)+lanes[t.lane],0,t.z);
+  t.mesh.rotation.y=Math.atan((center(t.z+1)-center(t.z-1))/2);
+  if(t.z>8)t.z=-120-Math.random()*30;
+  if(Math.abs(t.z-5)<2.5&&t.lane===lane&&speed>5){
+   speed=0;
+   document.getElementById("info").innerHTML=
+   "🚧 Truck se takkar!<br>Coins: "+score;
+  }
+ }
+ for(let c of coins){
+  c.z+=speed*dt;c.mesh.rotation.y+=dt*3;
+  c.mesh.position.set(center(c.z)+lanes[c.lane],1.5,c.z);
+  if(c.z>8)c.z=-120-Math.random()*30;
+  if(Math.abs(c.z-5)<2&&c.lane===lane){
+   score++;document.getElementById("coins").textContent=score;
+   c.z=-140-Math.random()*30;
+  }
+ }
+ renderer.render(scene,camera);
 }
-requestAnimationFrame(animate);
-addEventListener("resize",()=>{
-camera.aspect=innerWidth/(innerHeight*.70);camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight*.70);
-});
+const clock=new THREE.Clock();
+function changeLane(n){lane=Math.max(-1,Math.min(1,lane+n));}
+document.getElementById("left").onpointerdown=()=>changeLane(-1);
+document.getElementById("right").onpointerdown=()=>changeLane(1);
+document.getElementById("gas").onpointerdown=()=>gas=true;
+document.getElementById("gas").onpointerup=()=>gas=false;
+document.getElementById("gas").onpointerleave=()=>gas=false;
+document.getElementById("brake").onpointerdown=()=>brake=true;
+document.getElementById("brake").onpointerup=()=>brake=false;
+document.getElementById("brake").onpointerleave=()=>brake=false;
+onkeydown=e=>{
+ if(e.key==="ArrowLeft"||e.key==="a")changeLane(-1);
+ if(e.key==="ArrowRight"||e.key==="d")changeLane(1);
+ if(e.key==="ArrowUp"||e.key==="w")gas=true;
+ if(e.key==="ArrowDown"||e.key==="s")brake=true;
+};
+onkeyup=e=>{
+ if(e.key==="ArrowUp"||e.key==="w")gas=false;
+ if(e.key==="ArrowDown"||e.key==="s")brake=false;
+};
+onresize=()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+};
+update();
+}
 </script>
 </body>
 </html>
