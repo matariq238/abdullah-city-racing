@@ -1,148 +1,146 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Abdullah City Racing</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101827;color:white;font-family:Arial}
-header{padding:14px;text-align:center;background:#111d30}
-h1{margin:0;color:#ffd54a;font-size:24px}
-p{margin:6px 0;color:#cbd5e1}
-#game{width:100%;height:65vh;display:block}
-.controls{display:flex;justify-content:center;gap:12px;padding:15px;flex-wrap:wrap}
-button{padding:15px 23px;border:0;border-radius:12px;background:#263c5b;color:white;font-size:18px;font-weight:bold}
-button:active{background:#ff9800}
+body{margin:0;background:#101827;color:white;font-family:Arial;text-align:center}
+h2{color:#ffd43b;margin:12px}
+canvas{width:100%;height:65vh;display:block;background:#222}
+.controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;padding:15px}
+button{background:#263d60;color:white;border:0;border-radius:12px;padding:17px;font-size:17px;font-weight:bold;touch-action:none}
 #nitro{background:#e64a19}
-footer{text-align:center;padding:12px;color:#9ca3af}
 </style>
 </head>
 <body>
-<header>
-<h1>🏁 ABDULLAH CITY RACING</h1>
-<p>Open City • 3D Driving • Nitro Boost</p>
-</header>
+<h2>🏁 ABDULLAH CITY RACING</h2>
+<p id="info">Speed: 0 KM/H</p>
 <canvas id="game"></canvas>
 <div class="controls">
 <button id="left">⬅ LEFT</button>
-<button id="up">⬆ ACCELERATE</button>
+<button id="gas">⬆ GAS</button>
 <button id="right">RIGHT ➡</button>
-<button id="down">⬇ BRAKE</button>
+<button id="brake">BRAKE</button>
 <button id="nitro">🔥 NITRO</button>
 </div>
-<footer>Created by Abdullah | First Racing Prototype</footer>
-
 <script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-let w,h;
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+const keys={};
+let speed=0,steer=0,road=0;
 function resize(){
-w=canvas.width=canvas.clientWidth;
-h=canvas.height=canvas.clientHeight;
+ c.width=c.clientWidth*devicePixelRatio;
+ c.height=c.clientHeight*devicePixelRatio;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
 }
 window.addEventListener("resize",resize);
 resize();
 
-let speed=0,position=0,steer=0,nitro=false;
-let buildings=[];
-for(let i=0;i<30;i++){
-buildings.push({x:(i%2),z:i*100,
-height:50+Math.random()*100,
-color:["#34465e","#48556d","#394b62"][i%3]});
+function bind(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;
+  b.setPointerCapture(e.pointerId);
+ });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>
+  b.addEventListener(ev,()=>keys[key]=false));
 }
+bind("left","left");
+bind("right","right");
+bind("gas","gas");
+bind("brake","brake");
+bind("nitro","nitro");
 
-function hold(id,down,up){
-const b=document.getElementById(id);
-b.addEventListener("pointerdown",e=>{e.preventDefault();down()});
-b.addEventListener("pointerup",up);
-b.addEventListener("pointerleave",up);
-b.addEventListener("pointercancel",up);
-}
-hold("left",()=>steer=-1,()=>steer=0);
-hold("right",()=>steer=1,()=>steer=0);
-hold("up",()=>speed=Math.min(speed+0.15,8),()=>{});
-hold("down",()=>speed=Math.max(speed-0.5,0),()=>{});
-hold("nitro",()=>nitro=true,()=>nitro=false);
+window.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key))e.preventDefault();
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
+ if(e.key==="ArrowUp"||e.key==="w")keys.gas=true;
+ if(e.key==="ArrowDown"||e.key==="s")keys.brake=true;
+ if(e.key===" ")keys.nitro=true;
+});
+window.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
+ if(e.key==="ArrowUp"||e.key==="w")keys.gas=false;
+ if(e.key==="ArrowDown"||e.key==="s")keys.brake=false;
+ if(e.key===" ")keys.nitro=false;
+});
 
 function draw(){
-ctx.clearRect(0,0,w,h);
-let horizon=h*0.43;
-let boost=nitro?1.7:1;
-speed=Math.max(0,speed-0.018);
-position+=speed*boost;
-let sky=ctx.createLinearGradient(0,0,0,horizon);
-sky.addColorStop(0,"#152a50");
-sky.addColorStop(1,"#e29a63");
-ctx.fillStyle=sky;
-ctx.fillRect(0,0,w,horizon);
+ const w=c.clientWidth,h=c.clientHeight;
+ if(keys.gas)speed=Math.min(speed+0.12,8);
+ else speed=Math.max(speed-0.025,0);
+ if(keys.brake)speed=Math.max(speed-0.18,0);
+ if(keys.left)steer=Math.max(steer-0.08,-1);
+ else if(keys.right)steer=Math.min(steer+0.08,1);
+ else steer*=0.9;
+ const boost=keys.nitro?1.7:1;
+ road+=speed*boost;
 
-ctx.fillStyle="#293d32";
-ctx.fillRect(0,horizon,w,h-horizon);
+ ctx.clearRect(0,0,w,h);
+ let horizon=h*.4;
+ let sky=ctx.createLinearGradient(0,0,0,horizon);
+ sky.addColorStop(0,"#142b50");
+ sky.addColorStop(1,"#e7a16c");
+ ctx.fillStyle=sky;ctx.fillRect(0,0,w,horizon);
+ ctx.fillStyle="#34533a";ctx.fillRect(0,horizon,w,h-horizon);
 
-let roadWidth=w*0.65;
-let center=w/2+steer*35;
-ctx.fillStyle="#30343c";
-ctx.beginPath();
-ctx.moveTo(w*0.42,horizon);
-ctx.lineTo(w*0.58,horizon);
-ctx.lineTo(center+roadWidth/2,h);
-ctx.lineTo(center-roadWidth/2,h);
-ctx.fill();
+ let center=w/2+steer*90;
+ let rw=w*.7;
+ ctx.fillStyle="#333840";
+ ctx.beginPath();
+ ctx.moveTo(w*.42,horizon);ctx.lineTo(w*.58,horizon);
+ ctx.lineTo(center+rw/2,h);ctx.lineTo(center-rw/2,h);
+ ctx.fill();
 
-ctx.strokeStyle="#f6d45b";
-ctx.lineWidth=3;
-ctx.beginPath();
-ctx.moveTo(w*.42,horizon);ctx.lineTo(center-roadWidth/2,h);
-ctx.moveTo(w*.58,horizon);ctx.lineTo(center+roadWidth/2,h);
-ctx.stroke();
+ ctx.strokeStyle="#fff";
+ ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.moveTo(w*.42,horizon);ctx.lineTo(center-rw/2,h);
+ ctx.moveTo(w*.58,horizon);ctx.lineTo(center+rw/2,h);
+ ctx.stroke();
 
-for(let i=0;i<20;i++){
-let z=(i*90-position*3)%1800;
-let t=z/1800;
-let y=horizon+t*(h-horizon);
-let scale=t*1.3;
-let x1=w/2+(i%2===0?-1:1)*(w*.35);
-let bw=55*scale+10;
-let bh=110*scale+10;
-ctx.fillStyle=["#45566d","#52627a","#35475e"][i%3];
-ctx.fillRect(x1-bw/2,y-bh,bw,bh);
-ctx.fillStyle="#f8d78a";
-for(let j=0;j<3;j++){
-ctx.fillRect(x1-bw/3+j*bw/3,y-bh*.75,4*scale+2,6*scale+2);
-}
-}
+ for(let i=0;i<18;i++){
+  let z=(i*100-road*7%1800+1800)%1800;
+  let t=z/1800;
+  let y=horizon+t*(h-horizon);
+  let x=w/2+(i%2?1:-1)*(w*.39);
+  let bw=15+t*55,bh=20+t*120;
+  ctx.fillStyle=i%2?"#52647b":"#394b64";
+  ctx.fillRect(x-bw/2,y-bh,bw,bh);
+  ctx.fillStyle="#ffe3a0";
+  ctx.fillRect(x-5*t,y-bh*.7,4*t+2,5*t+2);
+ }
 
-let carX=center+steer*30;
-let carY=h*.78;
-ctx.fillStyle=nitro?"#ff6b18":"#d51d27";
-ctx.beginPath();
-ctx.moveTo(carX-42,carY+50);
-ctx.lineTo(carX-30,carY-25);
-ctx.lineTo(carX-17,carY-43);
-ctx.lineTo(carX+17,carY-43);
-ctx.lineTo(carX+30,carY-25);
-ctx.lineTo(carX+42,carY+50);
-ctx.closePath();ctx.fill();
-ctx.fillStyle="#9ed8ec";
-ctx.fillRect(carX-19,carY-28,38,24);
-ctx.fillStyle="#111";
-ctx.fillRect(carX-38,carY+15,9,23);
-ctx.fillRect(carX+29,carY+15,9,23);
-if(nitro){
-ctx.fillStyle="#ff8c00";
-ctx.beginPath();
-ctx.moveTo(carX-16,carY+48);
-ctx.lineTo(carX,carY+90+Math.random()*15);
-ctx.lineTo(carX+16,carY+48);
-ctx.fill();
-}
-ctx.fillStyle="white";
-ctx.font="bold 18px Arial";
-ctx.fillText("SPEED: "+Math.round(speed*20*boost)+" KM/H",15,28);
-ctx.fillText("NITRO: "+(nitro?"ON":"READY"),15,55);
-requestAnimationFrame(draw);
+ let x=center+steer*45,y=h*.78;
+ ctx.fillStyle="#111";
+ ctx.fillRect(x-38,y+10,12,35);
+ ctx.fillRect(x+26,y+10,12,35);
+ ctx.fillStyle="#d71927";
+ ctx.beginPath();
+ ctx.moveTo(x-42,y+48);ctx.lineTo(x-30,y-25);
+ ctx.lineTo(x-17,y-45);ctx.lineTo(x+17,y-45);
+ ctx.lineTo(x+30,y-25);ctx.lineTo(x+42,y+48);
+ ctx.fill();
+ ctx.fillStyle="#9ce4ff";
+ ctx.fillRect(x-19,y-29,38,23);
+ ctx.fillStyle="#fff";
+ ctx.fillRect(x-29,y+32,12,5);
+ ctx.fillRect(x+17,y+32,12,5);
+
+ if(keys.nitro){
+  ctx.fillStyle="#ff8b18";
+  ctx.beginPath();
+  ctx.moveTo(x-17,y+45);ctx.lineTo(x,y+100+Math.random()*20);
+  ctx.lineTo(x+17,y+45);ctx.fill();
+ }
+ document.getElementById("info").textContent=
+ "Speed: "+Math.round(speed*20*boost)+" KM/H";
+ requestAnimationFrame(draw);
 }
 draw();
 </script>
